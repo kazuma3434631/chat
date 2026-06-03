@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>サーバーからの出力テスト</title>
+    <style>
+        /* --- 通常（ライトモード）の配色設定 --- */
+        :root {
+            --bg-color: #f5f5f5;
+            --container-bg: #fff;
+            --text-color: #000;
+            --border-color: #ddd;
+            --bubble-server-bg: #fff;
+            --bubble-server-border: #e0e0e0;
+            --sub-text-color: #666;
+            --modal-bg: rgba(255, 255, 255, 0.98);
+            
+            /* デフォルトのチャット文字サイズ */
+            --chat-font-size: 14px;
+        }
+
+        /* --- ダークモード時の配色設定 --- */
+        .dark-mode {
+            --bg-color: #1e1e1e;
+            --container-bg: #2d2d2d;
+            --text-color: #fff;
+            --border-color: #444;
+            --bubble-server-bg: #3e3e3e;
+            --bubble-server-border: #555;
+            --sub-text-color: #aaa;
+            --modal-bg: rgba(45, 45, 45, 0.98);
+        }
+
+        /* フォントサイズ変更用のクラス定義 */
+        .font-small { --chat-font-size: 12px; }
+        .font-medium { --chat-font-size: 14px; }
+        .font-large { --chat-font-size: 18px; }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            font-family: sans-serif;
+        }
+
+        .chat-container {
+            width: 100%;
+            height: 100vh;
+            border: none;
+            border-radius: 0;
+            background: var(--bg-color);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            color: var(--text-color);
+            overflow: hidden;
+        }
+        
+        /* タイトルが完全に真ん中になるようグリッドレイアウトへ変更 */
+        .chat-header {
+            background: var(--container-bg);
+            padding: 10px 15px;
+            border-bottom: 1px solid var(--border-color);
+            display: grid;
+            grid-template-columns: 40px 1fr 200px; /* 左ボタン、中央タイトル、右検索バーの幅を固定・配分 */
+            align-items: center;
+            position: relative;
+            z-index: 5;
+            gap: 10px;
+        }
+        /* チャットルームの文字を真ん中に */
+        .header-title {
+            text-align: center;
+            font-weight: bold;
+            font-size: 16px;
+            margin: 0;
+            white-space: nowrap;
+        }
+        
+        /* ヘッダー内の検索バー用スタイル */
+        .search-container {
+            width: 100%;
+            position: relative;
+        }
+        .search-input {
+            width: 100%;
+            padding: 6px 10px;
+            font-size: 13px;
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            background: var(--bg-color);
+            color: var(--text-color);
+            box-sizing: border-box;
+            outline: none;
+        }
+        .search-input:focus {
+            border-color: #007bff;
+        }
+
+        /* 回転アニメーションを削除し、シンプルなホバーに変更 */
+        .settings-btn {
+            background: none;
+            border: none;
+            font-size: 22px;
+            cursor: pointer;
+            color: var(--text-color);
+            padding: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+        }
+        .settings-btn:hover {
+            opacity: 0.7; /* 回転させず不透明度だけ変更 */
+        }
+
+        /* メニュー以外の場所をタップできるようにするための背景カバー */
+        .menu-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.3);
+            z-index: 8;
+            display: none;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        .menu-overlay.active {
+            display: block;
+            opacity: 1;
+        }
+
+        /* 設定画面（左サイドバー） */
+        .settings-modal {
+            position: absolute;
+            top: 0;
+            left: -300px;
+            width: 300px;
+            height: 100%;
+            background: var(--modal-bg);
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            align-items: flex-start;
+            padding: 60px 20px 20px 20px;
+            box-sizing: border-box;
+            gap: 15px;
+            z-index: 10;
+            transition: left 0.3s ease;
+            overflow-y: auto;
+        }
+        .settings-modal.active {
+            left: 0;
+        }
+        
+        .settings-row {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 5px;
+            font-size: 14px;
+            width: 100%;
+        }
+        .settings-row label {
+            font-weight: bold;
+        }
+        .settings-row input[type="text"], .settings-row select {
+            width: 100%;
+            padding: 6px 8px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            background: var(--container-bg);
+            color: var(--text-color);
+            box-sizing: border-box;
+        }
+        .settings-row.row-dir {
+            flex-direction: row;
+            align-items: center;
+            gap: 10px;
+            margin-top: 5px;
+        }
+        
+        /* 初期化ボタンのスタイル */
+        .clear-history-btn {
+            padding: 8px 15px;
+            background-color: #dc3545;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            width: 100%;
+            font-size: 13px;
+            font-weight: bold;
+            margin-top: 5px;
+            box-sizing: border-box;
+        }
+        .clear-history-btn:hover {
+            background-color: #bd2130;
+        }
+
+        .credit-info {
+            width: 100%;
+            text-align: center;
+            font-size: 11px;
+            color: var(--sub-text-color);
+            margin-top: auto;
+            padding-top: 15px;
+            border-top: 1px dashed var(--border-color);
+            line-height: 1.5;
+        }
+
+        .close-settings-btn {
+            padding: 6px 15px;
+            background: #6c757d;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 5px;
+            flex-shrink: 0;
+        }
+
+        /* チャットの履歴が表示されるエリア */
+        #output-box {
+            flex-grow: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        
+        /* メッセージ全体を包むコンテナ */
+        .message-row {
+            display: flex;
+            max-width: 75%;
+            position: relative;
+        }
+        .message-row.user-row {
+            align-self: flex-end;
+        }
+        .message-row.server-row {
+            align-self: flex-start;
+        }
+
+        /* 吹き出しとタイムスタンプの並び用コンテナ */
+        .bubble-wrapper {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+        }
+        .user-row .bubble-wrapper {
+            align-items: flex-end;
+        }
+        .server-row .bubble-wrapper {
+            align-items: flex-start;
+        }
+
+        /* 吹き出しの基本スタイル */
+        .message-bubble {
+            width: 100%;
+            padding: 10px 14px;
+            border-radius: 15px;
+            font-size: var(--chat-font-size);
+            line-height: 1.4;
+            word-break: break-all;
+            box-sizing: border-box;
+        }
+        /* 自分が送信したメッセージ（右側） */
+        .message-bubble.user {
+            background-color: #85e244;
+            color: #000;
+            border-bottom-right-radius: 2px;
+        }
+        /* 他人が送信したメッセージ（左側） */
+        .message-bubble.server {
+            background-color: var(--bubble-server-bg);
+            color: var(--text-color);
+            border-bottom-left-radius: 2px;
+            border: 1px solid var(--bubble-server-border);
+        }
+        /* お名前の表示スタイル */
+        .message-name {
+            font-size: 11px;
+            color: var(--sub-text-color);
+            margin-bottom: 3px;
+        }
+
+        /* タイムスタンプのスタイル */
+        .message-time {
+            font-size: 10px;
+            color: var(--sub-text-color);
+            margin-top: 3px;
+        }
+
+        /* 文字装飾用のCSSスタイル定義 */
+        .chat-bold {
+            font-weight: bold;
+        }
+        .chat-marker {
+            background: linear-gradient(transparent 20%, #fff700 20%);
+            color: #000 !important; /* ダークモードでも文字が見えるように黒に固定 */
+            padding: 0 2px;
+            border-radius: 2px;
+        }
+        .dark-mode .chat-marker {
+            background: linear-gradient(transparent 20%, #ffea00 20%);
+        }
+
+        /* 入力フォームのエリア */
+        .chat-form {
+            background: var(--container-bg);
+            padding: 15px;
+            border-top: 1px solid var(--border-color);
+        }
+        .form-row {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+        .form-row textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            box-sizing: border-box;
+            font-family: inherit;
+            background: var(--container-bg);
+            color: var(--text-color);
+            resize: none;
+        }
+        .chat-form button {
+            width: 100%;
+            padding: 12px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .chat-form button:hover {
+            background-color: #0056b3;
+        }
+
+        /* Googleログインボタン用のシンプルなスタイル */
+        .google-login-row {
+            width: 100%;
+            margin-bottom: 5px;
+        }
+        .google-btn {
+            width: 100%;
+            padding: 8px;
+            background-color: #fff;
+            color: #757575;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 13px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-sizing: border-box;
+        }
+        .google-btn:hover {
+            background-color: #f7f7f7;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+    </style>
+
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+</head>
+<body>
+
+    <div id="chat-container" class="chat-container">
+        
+        <div class="chat-header">
+            <button class="settings-btn" onclick="toggleSettings(true)" id="btn-settings-attr" title="設定を開く">⚙</button>
+            <p class="header-title" id="lbl-header-title">チャットルーム</p>
+            <div class="search-container">
+                <input type="text" id="search-bar" class="search-input" placeholder="メッセージを検索..." oninput="filterMessages()">
+            </div>
+        </div>
+
+        <div id="menu-overlay" class="menu-overlay" onclick="toggleSettings(false)"></div>
+
+        <div id="settings-modal" class="settings-modal">
+            <div class="settings-row">
+                <label id="lbl-lang">言語設定:</label>
+                <select id="lang-select" onchange="updateLanguage(); saveSettings();">
+                    <option value="ja" selected>日本語 (Japanese)</option>
+                    <option value="en">English</option>
+                </select>
+            </div>
+
+            <div class="settings-row google-login-row">
+                <label>アカウント連携:</label>
+                <button type="button" class="google-btn" onclick="loginWithGoogle()">
+                    Googleでログイン
+                </button>
+            </div>
+
+            <div class="settings-row">
+                <label for="nickname" id="lbl-nickname">ユーザー名:</label>
+                <input type="text" id="nickname" name="nickname" value="山田 太郎" placeholder="ユーザー名を入力" oninput="saveSettings()">
+            </div>
+
+            <div class="settings-row">
+                <label for="font-size-select" id="lbl-font-size">文字の大きさ:</label>
+                <select id="font-size-select" onchange="changeFontSize(); saveSettings();">
+                    <option value="font-small" id="opt-font-small">小</option>
+                    <option value="font-medium" id="opt-font-medium" selected>中</option>
+                    <option value="font-large" id="opt-font-large">大</option>
+                </select>
+            </div>
+
+            <div class="settings-row">
+                <label for="shortcut-select" id="lbl-shortcut">送信ショートカット:</label>
+                <select id="shortcut-select" onchange="saveSettings()">
+                    <option value="enter" id="opt-shortcut-enter">Enter で送信</option>
+                    <option value="ctrl-enter" id="opt-shortcut-ctrl">Ctrl + Enter で送信</option>
+                </select>
+            </div>
+            
+            <div class="settings-row row-dir">
+                <label id="lbl-dark-mode">
+                    <input type="checkbox" id="dark-mode-toggle" onclick="toggleDarkMode(); saveSettings();"> ダークモードを有効にする
+                </label>
+            </div>
+
+            <div class="settings-row" style="margin-top: 10px;">
+                <label id="lbl-data-manage">データ管理:</label>
+                <button type="button" class="clear-history-btn" id="btn-clear-history" onclick="clearChatHistory()">チャット履歴を初期化</button>
+            </div>
+            
+            <div class="credit-info">
+                Chat App v1.8.0<br>
+                © 2026 Web Application Project.
+            </div>
+
+            <button class="close-settings-btn" id="btn-close-settings" onclick="toggleSettings(false)">閉じる</button>
+        </div>
+
+        <div id="output-box">
+            <div id="no-message-notice" style="text-align: center; font-size: 12px; color: var(--sub-text-color); margin: 10px 0;">
+                まだ送信されていません。
+            </div>
+        </div>
+
+        <form id="contact-form" class="chat-form" action="#" onsubmit="simulateServer(event)">
+            <div class="form-row">
+                <textarea id="message" name="message" rows="2" placeholder="メッセージを入力してください" onkeydown="handleKeyDown(event)"></textarea>
+            </div>
+            <button type="submit" id="btn-submit">送信する</button>
+        </form>
+
+    </div>
+
+    <script>
+        // 多言語翻訳用データ辞書
+        const i18n = {
+            ja: {
+                headerTitle: 'チャットルーム',
+                searchPlaceholder: 'メッセージを検索...',
+                lblLang: '言語設定:',
+                lblNickname: 'ユーザー名:',
+                placeholderNickname: 'ユーザー名を入力',
+                lblFontSize: '文字の大きさ:',
+                optFontSmall: '小',
+                optFontMedium: '中',
+                optFontLarge: '大',
+                lblShortcut: '送信ショートカット:',
+                optShortcutEnter: 'Enter で送信',
+                optShortcutCtrl: 'Ctrl + Enter で送信',
+                lblDarkMode: 'ダークモードを有効にする',
+                lblDataManage: 'データ管理:',
+                btnClearHistory: 'チャット履歴を初期化',
+                btnCloseSettings: '閉じる',
+                placeholderMessage: 'メッセージを入力してください',
+                btnSubmit: '送信する',
+                noMessage: 'まだ送信されていません。',
+                titleSettings: '設定を開く',
+                confirmClear: 'これまでのチャット履歴をすべて削除します。よろしいですか？',
+                anonymous: '名無し',
+                configMissingError: '【エラー】Firebaseの設定情報の読み込みに失敗しました。',
+                configInvalidError: '【エラー】通信を開始できませんでした。Firebase側の「Realtime Database」が有効になっているか確認してください。'
+            },
+            en: {
+                headerTitle: 'Chat Room',
+                searchPlaceholder: 'Search messages...',
+                lblLang: 'Language:',
+                lblNickname: 'Username:',
+                placeholderNickname: 'Enter username',
+                lblFontSize: 'Font Size:',
+                optFontSmall: 'Small',
+                optFontMedium: 'Medium',
+                optFontLarge: 'Large',
+                lblShortcut: 'Send Shortcut:',
+                optShortcutEnter: 'Press Enter to send',
+                optShortcutCtrl: 'Press Ctrl + Enter to send',
+                lblDarkMode: 'Enable Dark Mode',
+                lblDataManage: 'Data Management:',
+                btnClearHistory: 'Clear Chat History',
+                btnCloseSettings: 'Close',
+                placeholderMessage: 'Type a message...',
+                btnSubmit: 'Send',
+                noMessage: 'No messages yet.',
+                titleSettings: 'Open Settings',
+                confirmClear: 'Are you sure you want to clear all chat history?',
+                anonymous: 'Anonymous',
+                configMissingError: '[Error] Failed to load Firebase configuration.',
+                configInvalidError: '[Error] Could not start communication. Please verify Realtime Database is enabled on Firebase.'
+            }
+        };
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAsDjX2JuMKZqr-ozffLvmvWIh6i1iAQAU",
+            authDomain: "kaiwapp.firebaseapp.com",
+            databaseURL: "https://kaiwapp-default-rtdb.firebaseio.com",
+            projectId: "kaiwapp",
+            storageBucket: "kaiwapp.firebasestorage.app",
+            messagingSenderId: "648249398343",
+            appId: "1:648249398343:web:d6cca34a67ebb2dd5c0d62",
+            measurementId: "G-M1V6CB4EWN"
+        };
+
+        let database = null;
+        let isFirebaseListening = false;
+        // 現在のログインユーザーのIDを保持する変数
+        let currentUserId = null;
+
+        // ページ読み込み時に保存データを復元
+        window.onload = function() {
+            loadSettings();
+            initFirebase();
+        };
+
+        function toggleSettings(show) {
+            const modal = document.getElementById('settings-modal');
+            const overlay = document.getElementById('menu-overlay');
+            if (show) {
+                modal.classList.add('active');
+                overlay.classList.add('active');
+            } else {
+                modal.classList.remove('active');
+                overlay.classList.remove('active');
+            }
+        }
+
+        function toggleDarkMode() {
+            const container = document.getElementById('chat-container');
+            const toggle = document.getElementById('dark-mode-toggle');
+            
+            if (toggle.checked) {
+                container.classList.add('dark-mode');
+            } else {
+                container.classList.remove('dark-mode');
+            }
+        }
+
+        function changeFontSize() {
+            const container = document.getElementById('chat-container');
+            const select = document.getElementById('font-size-select').value;
+            
+            container.classList.remove('font-small', 'font-medium', 'font-large');
+            container.classList.add(select);
+        }
+
+        function updateLanguage() {
+            const lang = document.getElementById('lang-select').value;
+            const t = i18n[lang];
+
+            document.getElementById('lbl-header-title').textContent = t.headerTitle;
+            document.getElementById('search-bar').placeholder = t.searchPlaceholder;
+            document.getElementById('btn-settings-attr').title = t.titleSettings;
+
+            document.getElementById('lbl-lang').textContent = t.lblLang;
+            document.getElementById('lbl-nickname').textContent = t.lblNickname;
+            document.getElementById('nickname').placeholder = t.placeholderNickname;
+            document.getElementById('lbl-font-size').textContent = t.lblFontSize;
+            document.getElementById('opt-font-small').textContent = t.optFontSmall;
+            document.getElementById('opt-font-medium').textContent = t.optFontMedium;
+            document.getElementById('opt-font-large').textContent = t.optFontLarge;
+            document.getElementById('lbl-shortcut').textContent = t.lblShortcut;
+            document.getElementById('opt-shortcut-enter').textContent = t.optShortcutEnter;
+            document.getElementById('opt-shortcut-ctrl').textContent = t.optShortcutCtrl;
+            
+            const dmToggle = document.getElementById('dark-mode-toggle');
+            document.getElementById('lbl-dark-mode').innerHTML = '';
+            document.getElementById('lbl-dark-mode').appendChild(dmToggle);
+            document.getElementById('lbl-dark-mode').appendChild(document.createTextNode(' ' + t.lblDarkMode));
+
+            document.getElementById('lbl-data-manage').textContent = t.lblDataManage;
+            document.getElementById('btn-clear-history').textContent = t.btnClearHistory;
+            document.getElementById('btn-close-settings').textContent = t.btnCloseSettings;
+
+            document.getElementById('message').placeholder = t.placeholderMessage;
+            document.getElementById('btn-submit').textContent = t.btnSubmit;
+
+            const notice = document.getElementById('no-message-notice');
+            if (notice) {
+                notice.textContent = t.noMessage;
+            }
+        }
+
+        function handleKeyDown(event) {
+            const shortcutType = document.getElementById('shortcut-select').value;
+            
+            if (shortcutType === 'enter') {
+                if (event.key === 'Enter' && !event.shiftKey) {
+                    event.preventDefault();
+                    simulateServer(event);
+                }
+            } else if (shortcutType === 'ctrl-enter') {
+                if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+                    event.preventDefault();
+                    simulateServer(event);
+                }
+            }
+        }
+
+        function filterMessages() {
+            const keyword = document.getElementById('search-bar').value.toLowerCase();
+            const messageRows = document.getElementsByClassName('message-row');
+
+            for (let i = 0; i < messageRows.length; i++) {
+                const bubble = messageRows[i].getElementsByClassName('message-bubble')[0];
+                if (bubble) {
+                    const text = bubble.textContent.toLowerCase();
+                    if (text.includes(keyword)) {
+                        messageRows[i].style.display = 'flex';
+                    } else {
+                        messageRows[i].style.display = 'none';
+                    }
+                }
+            }
+        }
+
+        // Googleログインポップアップを呼び出す関数
+        function loginWithGoogle() {
+            if (!firebaseConfig || !firebaseConfig.apiKey) return;
+            
+            const provider = new firebase.auth.GoogleAuthProvider();
+            firebase.auth().signInWithPopup(provider).then((result) => {
+                // ログイン成功時、Googleアカウント上の名前を取得
+                if (result.user && result.user.displayName) {
+                    document.getElementById('nickname').value = result.user.displayName;
+                    saveSettings();
+                }
+            }).catch((error) => {
+                console.error("Google Sign-In Error:", error);
+            });
+        }
+
+        function initFirebase() {
+            if (!firebaseConfig || !firebaseConfig.apiKey) return;
+
+            try {
+                if (firebase.apps.length === 0) {
+                    firebase.initializeApp(firebaseConfig);
+                }
+                database = firebase.database();
+
+                // Firebase ログイン状態の監視（【変更】自動の匿名ログイン処理を完全に消去）
+                firebase.auth().onAuthStateChanged((user) => {
+                    if (user) {
+                        // Googleログイン成功時、公式のUIDを取得
+                        currentUserId = user.uid;
+
+                        // Googleログインから復帰した際、名前がデフォルト値ならGoogleの表示名で上書きする
+                        if (user.displayName && (!document.getElementById('nickname').value || document.getElementById('nickname').value === '山田 太郎')) {
+                            document.getElementById('nickname').value = user.displayName;
+                            saveSettings();
+                        }
+                        
+                        // メッセージのリアルタイム監視を開始する
+                        if (!isFirebaseListening) {
+                            database.ref('messages').on('child_added', (snapshot) => {
+                                const data = snapshot.val();
+                                displayMessage(data.id, data.name, data.text, data.time);
+                            }, (error) => {
+                                console.error("Database permission error:", error);
+                            });
+                            isFirebaseListening = true;
+                        }
+                    } else {
+                        // 未ログイン時はIDをリセット
+                        currentUserId = null;
+                        
+                        // 【変更】未ログインでも過去のチャットを見られるようにリスナーだけは開始しておく
+                        if (!isFirebaseListening) {
+                            database.ref('messages').on('child_added', (snapshot) => {
+                                const data = snapshot.val();
+                                displayMessage(data.id, data.name, data.text, data.time);
+                            }, (error) => {
+                                console.error("Database permission error:", error);
+                            });
+                            isFirebaseListening = true;
+                        }
+                    }
+                });
+
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        // 特定の記号（**, ==）をHTMLタグに安全に変換する装飾関数
+        function formatChatMessage(rawText) {
+            let safeText = rawText
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+
+            safeText = safeText.replace(/\n/g, '<br>');
+            safeText = safeText.replace(/\*\*([\s\S]*?)\*\*/g, '<span class="chat-bold">$1</span>');
+            safeText = safeText.replace(/==([\s\S]*?)==/g, '<span class="chat-marker">$1</span>');
+
+            return safeText;
+        }
+
+        function displayMessage(senderId, name, text, time) {
+            const outputBox = document.getElementById('output-box');
+            const notice = document.getElementById('no-message-notice');
+            if (notice) notice.remove();
+
+            // FirebaseのcurrentUserIdを使って自分かどうか判定（未ログイン時は全員他人扱い）
+            const isMe = (currentUserId && senderId === currentUserId);
+
+            const formattedText = formatChatMessage(text);
+
+            const row = document.createElement('div');
+            row.className = isMe ? 'message-row user-row' : 'message-row server-row';
+            row.innerHTML = `
+                <div class="bubble-wrapper">
+                    <div class="message-bubble ${isMe ? 'user' : 'server'}">
+                        <div class="message-name">${name}</div>
+                        ${formattedText}
+                    </div>
+                    <div class="message-time">${time}</div>
+                </div>
+            `;
+
+            outputBox.appendChild(row);
+            filterMessages();
+            outputBox.scrollTop = outputBox.scrollHeight;
+
+            localStorage.setItem('chat_app_history', outputBox.innerHTML);
+        }
+
+        function simulateServer(event) {
+            if (event && event.preventDefault) event.preventDefault();
+
+            const lang = document.getElementById('lang-select').value;
+            const t = i18n[lang];
+
+            const inputName = document.getElementById('nickname').value || t.anonymous;
+            const inputMessage = document.getElementById('message').value;
+
+            if (!inputMessage.trim()) return;
+
+            const outputBox = document.getElementById('output-box');
+
+            // 【変更】Googleログインが完了していない場合はメッセージの送信を遮断し、ログインを促す案内を表示
+            if (!database || !currentUserId) {
+                const notice = document.getElementById('no-message-notice');
+                if (notice) notice.remove();
+
+                const errorRow = document.createElement('div');
+                errorRow.className = 'message-row server-row';
+                errorRow.innerHTML = `
+                    <div class="bubble-wrapper">
+                        <div class="message-bubble server" style="border-color: #dc3545; color: #dc3545;">
+                            【お知らせ】チャットを発言するには、左上の⚙（設定）メニューからGoogleログインを行ってください。
+                        </div>
+                        <div class="message-time">00:00</div>
+                    </div>
+                `;
+                outputBox.appendChild(errorRow);
+                outputBox.scrollTop = outputBox.scrollHeight;
+                return;
+            }
+
+            const now = new Date();
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const timestamp = `${hours}:${minutes}`;
+
+            // 書き込み時のidに「currentUserId（Googleの認証ID）」をのせて送信
+            database.ref('messages').push({
+                id: currentUserId,
+                name: inputName,
+                text: inputMessage,
+                time: timestamp
+            }).catch((error) => {
+                console.error("Database write error:", error);
+            });
+
+            document.getElementById('message').value = '';
+        }
+
+        function saveSettings() {
+            const settings = {
+                lang: document.getElementById('lang-select').value,
+                nickname: document.getElementById('nickname').value,
+                fontSize: document.getElementById('font-size-select').value,
+                shortcut: document.getElementById('shortcut-select').value,
+                darkMode: document.getElementById('dark-mode-toggle').checked
+            };
+            localStorage.setItem('chat_app_settings', JSON.stringify(settings));
+        }
+
+        function loadSettings() {
+            const saved = localStorage.getItem('chat_app_settings');
+            if (!saved) {
+                updateLanguage();
+                return;
+            }
+
+            const settings = JSON.parse(saved);
+            
+            document.getElementById('lang-select').value = settings.lang || 'ja';
+            document.getElementById('nickname').value = settings.nickname || '山田 太郎';
+            document.getElementById('font-size-select').value = settings.fontSize;
+            document.getElementById('shortcut-select').value = settings.shortcut;
+            document.getElementById('dark-mode-toggle').checked = settings.darkMode;
+
+            updateLanguage();
+            changeFontSize();
+            toggleDarkMode();
+        }
+
+        function clearChatHistory() {
+            const lang = document.getElementById('lang-select').value;
+            const t = i18n[lang];
+
+            if (confirm(t.confirmClear)) {
+                localStorage.removeItem('chat_app_history');
+                
+                if (database) {
+                    database.ref('messages').remove();
+                }
+
+                const outputBox = document.getElementById('output-box');
+                outputBox.innerHTML = `
+                    <div id="no-message-notice" style="text-align: center; font-size: 12px; color: var(--sub-text-color); margin: 10px 0;">
+                        ${t.noMessage}
+                    </div>
+                `;
+                
+                document.getElementById('search-bar').value = '';
+                toggleSettings(false);
+                
+                location.reload();
+            }
+        }
+    </script>
+
+</body>
+</html>
